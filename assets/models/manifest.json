@@ -1,0 +1,4 @@
+{
+  "_comment": "可选：放入自定义 .glb/.gltf 模型到 assets/models/ 并在此注册对应 partId 路径，即可自动替换程序化占位模型。",
+  "models": {}
+}

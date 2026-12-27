@@ -1,0 +1,19 @@
+{
+  "name": "china-space-station-evolution-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "中国空间站演化史 Three.js 3D 交互式可视化场景",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
+    "generate:textures": "node scripts/generate-earth-textures.mjs"
+  },
+  "dependencies": {
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  }
+}

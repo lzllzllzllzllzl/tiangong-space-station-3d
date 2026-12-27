@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中国空间站演化史 · 3D 交互式可视化 (1992–2035)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081426'/%3E%3Crect x='27' y='16' width='10' height='32' rx='2' fill='%23e2e8f0'/%3E%3Crect x='10' y='26' width='44' height='8' rx='2' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/ui/styles.css" />
+
+  <!-- Three.js 最新稳定版 ES Modules 映射（零打包器依赖，直接通过本地静态服务器运行） -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Three.js WebGL 3D 画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D 屏幕空间投影标签层 -->
+  <div id="labels-layer"></div>
+
+  <!-- 鼠标悬停部件浮窗提示 -->
+  <div id="hover-tooltip" role="tooltip" aria-hidden="true">
+    <div id="tooltip-title" class="tooltip-title"></div>
+    <div id="tooltip-date" class="tooltip-date"></div>
+    <div class="tooltip-hint">点击锁定高亮并查看详细参数</div>
+  </div>
+
+  <!-- 左上角：任务标识与当前构型遥测面板 -->
+  <header id="hud-header" class="hud-panel">
+    <div class="mission-kicker">
+      <span>CSS EVOLUTION · 1992–2035</span>
+      <span id="live-badge" class="live-badge">LEO ~400 KM</span>
+    </div>
+    <h1 class="mission-title">
+      中国空间站演化史
+      <span>Tiangong 3D</span>
+    </h1>
+
+    <div id="era-banner" class="era-banner">
+      <div class="era-top-row">
+        <div id="era-title" class="era-title">“干”字构型（2035 六舱母港）</div>
+        <div id="era-date" class="era-date">2030 – 2035</div>
+      </div>
+      <div id="era-config-tag" class="era-config-tag">远景规划 · 六舱 180 吨级太空母港</div>
+      <p id="era-summary" class="era-summary"></p>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="telemetry-item">
+        <div class="telemetry-label">在轨模块</div>
+        <div id="tel-count" class="telemetry-value">10 个在轨模块</div>
+      </div>
+      <div class="telemetry-item">
+        <div class="telemetry-label">估算质量</div>
+        <div id="tel-mass" class="telemetry-value">~180 吨级</div>
+      </div>
+      <div class="telemetry-item">
+        <div class="telemetry-label">太阳翼规模</div>
+        <div id="tel-span" class="telemetry-value">三对柔性翼</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 右上角：视角预设、太阳光角、显示开关与部件清单 -->
+  <aside id="hud-toolbar">
+    <div class="hud-panel toolbar-row">
+      <button type="button" class="hud-btn active" data-camera-preset="overview">全景视角</button>
+      <button type="button" class="hud-btn" data-camera-preset="top">俯视构型</button>
+      <button type="button" class="hud-btn" data-camera-preset="side">侧视轴向</button>
+      <button type="button" class="hud-btn" data-camera-preset="closeup">节点舱特写</button>
+    </div>
+
+    <div class="hud-panel toolbar-row">
+      <button type="button" id="btn-toggle-labels" class="hud-btn active">3D 标签</button>
+      <button type="button" id="btn-toggle-rotate" class="hud-btn">自动慢旋</button>
+      <button type="button" id="btn-toggle-drawer" class="hud-btn active">部件清单</button>
+    </div>
+
+    <div class="hud-panel sun-control-row">
+      <span class="sun-label">太阳光角</span>
+      <input id="sun-angle-slider" class="slider-input sun-slider" type="range" min="0" max="360" step="1" value="28" aria-label="太阳光照射角度" />
+      <span id="sun-angle-val" class="sun-val">28°</span>
+    </div>
+
+    <div id="parts-drawer" class="hud-panel">
+      <div class="drawer-header">
+        <span>当前在轨舱段 / 飞船</span>
+        <span>点击聚焦</span>
+      </div>
+      <div id="parts-list" class="part-list"></div>
+    </div>
+  </aside>
+
+  <!-- 左下角：爆炸视图（拆解与组装）控制面板 -->
+  <section id="hud-explode" class="hud-panel" aria-label="爆炸视图控制">
+    <div class="panel-heading">
+      <div class="panel-title">爆炸视图 · 拆解与组装</div>
+      <div id="explode-pct" class="explode-pct">0%</div>
+    </div>
+
+    <input
+      id="explode-slider"
+      class="slider-input"
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+      value="0"
+      aria-label="拆解程度滑块"
+    />
+
+    <div class="explode-stages">
+      <div id="stage-chip-1" class="stage-chip">
+        <span>阶段 1 · 外部飞船分离</span>
+        <span>神舟 / 天舟</span>
+      </div>
+      <div id="stage-chip-2" class="stage-chip">
+        <span>阶段 2 · 实验舱展开</span>
+        <span>问天 / 梦天</span>
+      </div>
+      <div id="stage-chip-3" class="stage-chip">
+        <span>阶段 3 · 核心舱与子段</span>
+        <span>天和 / 太阳翼</span>
+      </div>
+    </div>
+
+    <div class="explode-actions">
+      <button type="button" id="btn-assemble" class="hud-btn">一键组装</button>
+      <button type="button" id="btn-explode-all" class="hud-btn">完全拆解</button>
+    </div>
+  </section>
+
+  <!-- 右下角：选中舱段详细信息卡 -->
+  <section id="part-inspector" class="hud-panel hidden" aria-label="舱段详情">
+    <div class="inspector-header">
+      <div>
+        <div id="insp-title" class="inspector-title">天和核心舱</div>
+        <div id="insp-en" class="inspector-en">Tianhe Core Module</div>
+      </div>
+      <button type="button" id="insp-close" class="inspector-close" title="关闭详情">&times;</button>
+    </div>
+
+    <div class="inspector-meta">
+      <div class="meta-row">
+        <span>发射/任务日期</span>
+        <span id="insp-date">2021.4.29</span>
+      </div>
+      <div class="meta-row">
+        <span>尺度规格</span>
+        <span id="insp-dim">长 16.6 m · 直径 4.2 m</span>
+      </div>
+      <div class="meta-row">
+        <span>拆解顺序阶段</span>
+        <span id="insp-stage">阶段 3 · 核心舱</span>
+      </div>
+    </div>
+
+    <p id="insp-role" class="inspector-role"></p>
+    <button type="button" id="insp-focus" class="hud-btn active" style="width: 100%;">聚焦观察此部件</button>
+  </section>
+
+  <!-- 操作微提示 -->
+  <div class="orbit-hint">左键拖拽旋转 · 滚轮缩放 · 右键平移 · 点击舱段高亮详情</div>
+
+  <!-- 底部：中国空间站历史演化与远景规划时间轴 (1992–2035) -->
+  <footer id="hud-timeline" class="hud-panel" aria-label="空间站历史演化与未来规划时间轴">
+    <div class="timeline-top">
+      <div class="timeline-controls">
+        <button type="button" id="btn-play-timeline" class="play-btn">▶ 播放演化</button>
+        <button type="button" id="btn-play-speed" class="hud-btn">1.0x</button>
+        <span class="timeline-legend">
+          <i class="legend-dot cyan"></i>1992–2025 已建成
+          <i class="legend-dot amber"></i>2026–2035 规划扩展
+        </span>
+      </div>
+      <div id="timeline-range-badge" class="timeline-range-badge">2030–2035 · 远景规划 · 六舱 180 吨级太空母港</div>
+    </div>
+
+    <div class="timeline-slider-wrap">
+      <input
+        id="timeline-slider"
+        type="range"
+        min="0"
+        max="1000"
+        step="1"
+        value="960"
+        aria-label="1992至2035时间轴滑块"
+      />
+    </div>
+
+    <div id="milestone-track" class="milestone-track"></div>
+  </footer>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
